@@ -1,0 +1,131 @@
+{
+  "name": "Amazon Review Video Automation",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Notion Trigger",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [200, 200],
+      "parameters": {
+        "resource": "database",
+        "operation": "get"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Dropbox Download",
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [400, 200],
+      "parameters": {
+        "operation": "download",
+        "path": "/review_videos/full_review.mp4"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Generate Script",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [600, 200],
+      "parameters": {
+        "resource": "completion",
+        "operation": "create",
+        "model": "gpt-3.5-turbo",
+        "prompt": "Write a product review script for the given Amazon URL"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Text to Speech",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [800, 200],
+      "parameters": {
+        "url": "https://api.elevenlabs.io/v1/text-to-speech",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\"text\":\"={{$json[\"text\"]}}\",\"voice\":\"Rachel\"}"
+      }
+    },
+    {
+      "id": "5",
+      "name": "FFmpeg (Cut Clips)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1000, 200],
+      "parameters": {
+        "command": "ffmpeg -i full_review.mp4 -ss 00:00:05 -to 00:00:12 -c copy clip1.mp4 && ffmpeg -i full_review.mp4 -ss 00:00:20 -to 00:00:27 -c copy clip2.mp4"
+      }
+    },
+    {
+      "id": "6",
+      "name": "FFmpeg (Merge Final Video)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1200, 200],
+      "parameters": {
+        "command": "ffmpeg -f concat -i clips.txt -c copy final_review.mp4"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Dropbox Upload Final Video",
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [1400, 200],
+      "parameters": {
+        "operation": "upload",
+        "path": "/final_videos/final_review.mp4",
+        "binaryData": true,
+        "binaryPropertyName": "data"
+      }
+    }
+  ],
+  "connections": {
+    "Notion Trigger": {
+      "main": [
+        [
+          { "node": "Dropbox Download", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Dropbox Download": {
+      "main": [
+        [
+          { "node": "Generate Script", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Generate Script": {
+      "main": [
+        [
+          { "node": "Text to Speech", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Text to Speech": {
+      "main": [
+        [
+          { "node": "FFmpeg (Cut Clips)", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "FFmpeg (Cut Clips)": {
+      "main": [
+        [
+          { "node": "FFmpeg (Merge Final Video)", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "FFmpeg (Merge Final Video)": {
+      "main": [
+        [
+          { "node": "Dropbox Upload Final Video", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}
